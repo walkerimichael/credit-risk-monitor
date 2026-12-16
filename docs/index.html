@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Credit Risk Monitor</title>
+<style>
+:root{--bg:#0a0e17;--panel:#101725;--line:#1d2638;--tx:#dbe4f0;--mut:#7d8aa3;--up:#ff6b57;--dn:#3fd0c9;--flat:#e8c17a}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--tx);font:14px/1.45 "Avenir Next","Segoe UI",system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;align-items:baseline;padding:16px 20px;border-bottom:1px solid var(--line)}
+h1{font:600 22px/1.1 "Iowan Old Style",Georgia,serif;letter-spacing:.01em}
+.sub{color:var(--mut)}
+.live:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--dn);margin-right:7px;animation:b 1.8s infinite}
+@keyframes b{50%{opacity:.2}}
+main{display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);gap:14px;padding:14px 20px 28px}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.box{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:14px}
+h2{font:600 13px/1.2 "Avenir Next","Segoe UI",system-ui,sans-serif;color:var(--mut);margin-bottom:10px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.k b{display:block;font:600 26px/1.1 "Iowan Old Style",Georgia,serif}
+.k span{color:var(--mut);font-size:12px}
+canvas{display:block;width:100%}
+#field{height:540px;background:#080b13;border-radius:4px;touch-action:manipulation}
+#dSpark{height:90px}#nat{height:170px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--mut);font-size:12px;margin-top:8px}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.big{font:600 42px/1 "Iowan Old Style",Georgia,serif}
+.row{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid var(--line)}
+.row span:first-child{color:var(--mut)}
+button.r{all:unset;display:flex;justify-content:space-between;width:100%;padding:7px 0;border-top:1px solid var(--line);cursor:pointer}
+button.r:hover,button.r:focus-visible{color:var(--dn)}
+button.r:focus-visible{outline:2px solid var(--dn);outline-offset:2px}
+p.note{color:var(--mut);font-size:13px;max-width:62ch}
+#err{display:none;margin:14px 20px;padding:12px;border:1px solid var(--up);border-radius:6px}
+@media(max-width:820px){main{grid-template-columns:1fr}#field{height:400px}.kpis{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Credit risk monitor</h1>
+  <div class="sub"><span class="live"></span>Economic data through <b id="upd">…</b> · refreshed daily from the Federal Reserve (FRED)</div>
+</header>
+<div id="err">Couldn't load data.json. If you opened this file straight from your computer, open the GitHub Pages link instead.</div>
+<main>
+  <div class="col">
+    <div class="box kpis">
+      <div class="k"><b id="kU">–</b><span>Average state unemployment</span></div>
+      <div class="k"><b id="kR">–</b><span>States where it rose over 12 months</span></div>
+      <div class="k"><b id="kF">–</b><span>Fed funds rate</span></div>
+      <div class="k"><b id="kD">–</b><span>Consumer loan delinquency</span></div>
+    </div>
+    <div class="box">
+      <h2>51 states, one ring per unemployment tier. Click a state.</h2>
+      <canvas id="field" aria-label="Animated map of state unemployment"></canvas>
+      <div class="legend">
+        <span><i style="background:var(--up)"></i>Unemployment rising</span>
+        <span><i style="background:var(--flat)"></i>Roughly flat</span>
+        <span><i style="background:var(--dn)"></i>Falling</span>
+        <span>Dot size = unemployment rate. Inner ring = highest. Moving dots illustrate data flowing in.</span>
+      </div>
+    </div>
+    <div class="box">
+      <h2>National rates, last 5 years</h2>
+      <canvas id="nat"></canvas>
+      <div class="legend"><span><i style="background:var(--flat)"></i>Fed funds rate</span><span><i style="background:var(--dn)"></i>Consumer loan delinquency rate</span></div>
+    </div>
+  </div>
+  <div class="col">
+    <div class="box" aria-live="polite">
+      <h2>Selected state</h2>
+      <div class="big" id="dName">–</div>
+      <div><span id="dUn" style="font:600 22px Georgia,serif">–</span> <span id="dChg" class="sub">Pick a state on the ring</span></div>
+      <canvas id="dSpark"></canvas>
+      <div class="sub" style="font-size:12px;margin-bottom:8px">Unemployment rate, last 5 years</div>
+      <div class="row"><span>Lending Club default rate, 2007-2016 loans</span><b id="dLc">–</b></div>
+      <div class="row"><span>Sample size</span><b id="dLoans">–</b></div>
+    </div>
+    <div class="box"><h2>Highest unemployment now</h2><div id="top5"></div></div>
+    <div class="box">
+      <h2>What the model found</h2>
+      <p class="note">Borrower details (credit grade, interest rate, FICO) predict default well: AUC 0.72 on 2015-2016 loans. Adding state unemployment and the Fed rate improved AUC by about 0.001, and state unemployment changes showed no detectable link to default rates in 2010-2016, a period with no recession. Lending Club data ends in 2018, so default rates here describe that period, not today.</p>
+    </div>
+  </div>
+</main>
+<script>
+const $=id=>document.getElementById(id),last=a=>a[a.length-1];
+const COL={up:'#ff6b57',dn:'#3fd0c9',flat:'#e8c17a'},RING=[{r:.3,v:.22,c:12},{r:.63,v:-.12,c:17},{r:.94,v:.07,c:22}];
+let D,nodes=[],parts=[],sel=null,hover=null,proc=0,fx,fw,fh,t0=performance.now();
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function fit(c){const r=c.getBoundingClientRect(),k=window.devicePixelRatio||1;c.width=r.width*k;c.height=r.height*k;const x=c.getContext('2d');x.setTransform(k,0,0,k,0,0);return[x,r.width,r.height]}
+function line(c,ss,cs,lab){const[x,w,h]=fit(c),all=ss.flat(),lo=Math.min(...all),hi=Math.max(...all),p=6,top=16,bot=h-20;
+ x.clearRect(0,0,w,h);ss.forEach((s,k)=>{x.beginPath();s.forEach((v,i)=>{const X=p+i/(s.length-1)*(w-2*p),Y=bot-(v-lo)/((hi-lo)||1)*(bot-top);i?x.lineTo(X,Y):x.moveTo(X,Y)});x.strokeStyle=cs[k];x.lineWidth=2;x.stroke()});
+ x.fillStyle='#7d8aa3';x.font='11px sans-serif';x.textAlign='left';x.fillText(hi.toFixed(1)+'%',p,11);x.fillText(lo.toFixed(1)+'%',p,bot+14);
+ if(lab){x.textAlign='right';x.fillText(lab[0]+'  to  '+lab[1],w-p,h-3)}}
+fetch('data.json?'+Date.now()).then(r=>r.json()).then(init).catch(()=>{$('err').style.display='block'});
+function init(d){D=d;$('upd').textContent=d.updated;
+ const keys=Object.keys(d.states).sort((a,b)=>d.states[b].unemp-d.states[a].unemp),us=keys.map(k=>d.states[k].unemp),lo=Math.min(...us),hi=Math.max(...us);
+ let i=0;RING.forEach((rg,k)=>{for(let j=0;j<rg.c&&i<keys.length;j++,i++){const s=d.states[keys[i]],c=s.chg_12m>.2?COL.up:s.chg_12m<-.2?COL.dn:COL.flat;
+  nodes.push({s:keys[i],k,a0:j/rg.c*6.2832+k,r:3+(s.unemp-lo)/((hi-lo)||1)*7,col:c,pulse:0,x:0,y:0})}});
+ const st=Object.values(d.states),avg=st.reduce((a,s)=>a+s.unemp,0)/st.length;
+ $('kU').textContent=avg.toFixed(1)+'%';$('kR').textContent=st.filter(s=>s.chg_12m>.2).length+' of '+st.length;
+ $('kF').textContent=last(d.national.fed_funds).toFixed(2)+'%';$('kD').textContent=last(d.national.consumer_delinq).toFixed(2)+'%';
+ $('top5').innerHTML=nodes.slice(0,5).map(n=>`<button class="r" data-s="${n.s}"><span>${n.s}</span><b>${d.states[n.s].unemp.toFixed(1)}%</b></button>`).join('');
+ document.querySelectorAll('#top5 button').forEach(b=>b.onclick=()=>select(nodes.find(n=>n.s===b.dataset.s)));
+ layout();select(nodes.find(n=>n.s==='TN')||nodes[0]);
+ if(reduce)frame(performance.now());else requestAnimationFrame(frame)}
+function layout(){[fx,fw,fh]=fit($('field'));fx.fillStyle='#080b13';fx.fillRect(0,0,fw,fh);
+ const n=D.national;line($('nat'),[n.fed_funds,n.consumer_delinq],[COL.flat,COL.dn],[n.dates[0],last(n.dates)]);if(sel)line($('dSpark'),[D.states[sel.s].history],[sel.col])}
+function select(n){sel=n;const s=D.states[n.s],c=s.chg_12m;
+ $('dName').textContent=n.s;$('dUn').textContent=s.unemp.toFixed(1)+'%';
+ $('dChg').textContent=(c>0?'+':'')+c.toFixed(1)+' points vs. a year ago';$('dChg').style.color=n.col;
+ $('dLc').textContent=s.lc_default_rate!=null?(s.lc_default_rate*100).toFixed(1)+'%':'n/a';
+ $('dLoans').textContent=s.lc_loans!=null?s.lc_loans.toLocaleString()+(s.lc_loans<5000?' (small, treat with care)':''):'n/a';
+ line($('dSpark'),[s.history],[n.col]);if(reduce)frame(performance.now())}
+function frame(now){const t=reduce?0:(now-t0)/1000,cx=fw/2,cy=fh/2,m=Math.min(fw,fh)/2-22;
+ fx.fillStyle=reduce?'#080b13':'rgba(8,11,19,.24)';fx.fillRect(0,0,fw,fh);
+ fx.setLineDash([2,7]);RING.forEach(g=>{fx.beginPath();fx.arc(cx,cy,m*g.r,0,7);fx.strokeStyle='#1b2536';fx.lineWidth=1;fx.stroke()});fx.setLineDash([]);
+ nodes.forEach(n=>{const g=RING[n.k],a=n.a0+t*g.v;n.x=cx+Math.cos(a)*m*g.r;n.y=cy+Math.sin(a)*m*g.r});
+ if(!reduce){if(Math.random()<.4&&parts.length<100)parts.push({n:nodes[Math.random()*nodes.length|0],p:0,s:.005+Math.random()*.01});
+  parts=parts.filter(q=>{q.p+=q.s;if(q.p>=1){q.n.pulse=1;proc++;return false}
+   fx.globalAlpha=.85;fx.fillStyle=q.n.col;fx.fillRect(cx+(q.n.x-cx)*q.p-1,cy+(q.n.y-cy)*q.p-1,2.4,2.4);fx.globalAlpha=1;return true})}
+ nodes.forEach(n=>{n.pulse*=.95;fx.beginPath();fx.arc(n.x,n.y,n.r,0,7);fx.fillStyle=n.col;fx.shadowColor=n.col;fx.shadowBlur=6+n.pulse*16;fx.fill();fx.shadowBlur=0;
+  if(n.pulse>.05){fx.beginPath();fx.arc(n.x,n.y,n.r+(1-n.pulse)*16,0,7);fx.strokeStyle=n.col;fx.globalAlpha=n.pulse;fx.lineWidth=1.2;fx.stroke();fx.globalAlpha=1}
+  fx.fillStyle='#8fa0ba';fx.font='9px sans-serif';fx.textAlign='left';fx.fillText(n.s,n.x+n.r+3,n.y+3)});
+ [sel,hover].forEach(n=>{if(!n)return;fx.beginPath();fx.arc(n.x,n.y,n.r+5,0,7);fx.strokeStyle='#dbe4f0';fx.lineWidth=1.5;fx.stroke()});
+ fx.beginPath();fx.arc(cx,cy,m*.13,0,7);fx.fillStyle='#101725';fx.fill();fx.strokeStyle='#3fd0c9';fx.lineWidth=1.5;fx.stroke();
+ fx.fillStyle='#dbe4f0';fx.textAlign='center';fx.font='600 11px sans-serif';fx.fillText('FRED',cx,cy-1);fx.fillStyle='#7d8aa3';fx.font='9px sans-serif';fx.fillText(proc.toLocaleString(),cx,cy+11);
+ if(!reduce)requestAnimationFrame(frame)}
+function pick(e){const r=$('field').getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;return nodes.find(n=>Math.hypot(n.x-x,n.y-y)<n.r+8)||null}
+$('field').addEventListener('pointermove',e=>{hover=pick(e);e.target.style.cursor=hover?'pointer':'default'});
+$('field').addEventListener('pointerleave',()=>hover=null);
+$('field').addEventListener('pointerdown',e=>{const n=pick(e);if(n)select(n)});
+addEventListener('resize',()=>{if(D)layout()});
+</script>
+</body>
+</html>
